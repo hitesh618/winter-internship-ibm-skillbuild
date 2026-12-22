@@ -9,6 +9,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.preprocessing import StandardScaler
 import warnings
+from typing import cast
 warnings.filterwarnings("ignore")
 
 # ── Page config ──────────────────────────────────────────────────────────────
@@ -24,7 +25,7 @@ st.markdown("Predict house prices using Machine Learning (Random Forest & Linear
 # ── Load data ────────────────────────────────────────────────────────────────
 @st.cache_data
 def load_data():
-    df = pd.read_csv("house_data.csv")
+    df = pd.read_csv("house_data_large.csv")
     return df
 
 df = load_data()
@@ -55,7 +56,7 @@ if page == "📊 Data Overview":
     st.dataframe(df.describe().round(2), use_container_width=True)
 
     st.subheader("Missing Values")
-    missing = df.isnull().sum().reset_index()
+    missing = cast(pd.Series, df.isnull().sum()).reset_index()
     missing.columns = ["Column", "Missing Count"]
     st.dataframe(missing, use_container_width=True)
 
@@ -68,7 +69,7 @@ elif page == "📈 EDA":
     # Price distribution
     st.subheader("Price Distribution")
     fig, ax = plt.subplots(figsize=(8, 4))
-    sns.histplot(df[TARGET], kde=True, color="steelblue", ax=ax)
+    sns.histplot(data=df, x=TARGET, kde=True, color="steelblue", ax=ax)
     ax.set_xlabel("Price (₹)")
     ax.set_ylabel("Frequency")
     ax.set_title("Distribution of House Prices")
@@ -96,9 +97,9 @@ elif page == "📈 EDA":
 
     # Bar: Avg price by bedrooms
     st.subheader("Average Price by Number of Bedrooms")
-    avg_price = df.groupby("bedrooms")[TARGET].mean().reset_index()
+    avg_price = cast(pd.Series, df.groupby("bedrooms")[TARGET].mean())
     fig4, ax4 = plt.subplots(figsize=(6, 4))
-    ax4.bar(avg_price["bedrooms"].astype(str), avg_price[TARGET], color="mediumseagreen")
+    ax4.bar([str(b) for b in avg_price.index], np.asarray(avg_price), color="mediumseagreen")
     ax4.set_xlabel("Bedrooms")
     ax4.set_ylabel("Average Price (₹)")
     ax4.set_title("Avg Price by Bedrooms")
@@ -150,8 +151,10 @@ elif page == "🤖 Train Model":
         # Actual vs Predicted
         st.subheader("Actual vs Predicted Prices")
         fig5, ax5 = plt.subplots(figsize=(8, 4))
-        ax5.scatter(y_test, y_pred, alpha=0.7, color="dodgerblue", label="Predictions")
-        ax5.plot([y_test.min(), y_test.max()], [y_test.min(), y_test.max()],
+        y_test_arr = np.asarray(y_test)
+        y_pred_arr = np.asarray(y_pred)
+        ax5.scatter(y_test_arr, y_pred_arr, alpha=0.7, color="dodgerblue", label="Predictions")
+        ax5.plot([y_test_arr.min(), y_test_arr.max()], [y_test_arr.min(), y_test_arr.max()],
                  "r--", lw=2, label="Perfect Fit")
         ax5.set_xlabel("Actual Price (₹)")
         ax5.set_ylabel("Predicted Price (₹)")
@@ -161,9 +164,10 @@ elif page == "🤖 Train Model":
         plt.close()
 
         # Feature importance (RF only)
-        if model_choice == "Random Forest":
+        if model_choice == "Random Forest" and isinstance(model, RandomForestRegressor):
             st.subheader("Feature Importance")
-            fi = pd.Series(model.feature_importances_, index=FEATURES).sort_values(ascending=False)
+            importances = cast(np.ndarray, model.feature_importances_)
+            fi = pd.Series(importances, index=FEATURES).sort_values(ascending=False)
             fig6, ax6 = plt.subplots(figsize=(8, 4))
             fi.plot(kind="bar", ax=ax6, color="mediumpurple")
             ax6.set_title("Feature Importance (Random Forest)")
